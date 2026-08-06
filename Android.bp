@@ -1,0 +1,13 @@
+//
+//
+
+android_app {
+    name: "Alch3myFX",
+    srcs: ["src/**/*.java"],
+    platform_apis: true,
+    privileged: true,
+    certificate: "platform",
+    optimize: {
+        enabled: false,
+    },
+}
