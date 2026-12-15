@@ -1,10 +1,9 @@
 package com.alch3my.fx;
 
 import android.app.Service;
-import android.content.BroadcastReceiver;
-import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
+import android.media.AudioManager;
+import android.media.audiofx.AudioEffect;
 import android.media.audiofx.DynamicsProcessing;
 import android.os.IBinder;
 import android.os.SystemProperties;
@@ -12,29 +11,46 @@ import android.util.Log;
 
 public class ResonanceEngineService extends Service {
     private static final String TAG = "Alch3myFX_Engine";
+    private static final String RESONANCE_PROP = "persist.sys.alch3my.resonance";
     private DynamicsProcessing mDynamicsEngine;
-    private ResonanceReceiver mReceiver;
+    private AudioManager mAudioManager;
+    private final AudioManager.AudioServerStateCallback mAudioServerCallback =
+            new AudioManager.AudioServerStateCallback() {
+                @Override
+                public void onAudioServerDown() {
+                    releaseEngine();
+                }
+
+                @Override
+                public void onAudioServerUp() {
+                    applyState();
+                }
+            };
 
     @Override
     public void onCreate() {
         super.onCreate();
-        Log.i(TAG, "Initializing Quantum Dynamics Engine...");
-
-        // Listen for the UI Toggle Switch
-        mReceiver = new ResonanceReceiver();
-        IntentFilter filter = new IntentFilter("com.alch3my.fx.ACTION_UPDATE_STATE");
-        registerReceiver(mReceiver, filter, Context.RECEIVER_EXPORTED);
-
-        applyDynamicsProcessing();
-
-        // Match the saved public system state on boot
-        boolean isActive = SystemProperties.getBoolean("persist.sys.alch3my.resonance", true);
-        if (mDynamicsEngine != null) {
-            mDynamicsEngine.setEnabled(isActive);
-        }
+        mAudioManager = getSystemService(AudioManager.class);
+        mAudioManager.setAudioServerStateCallback(getMainExecutor(), mAudioServerCallback);
     }
 
-    private void applyDynamicsProcessing() {
+    private void applyState() {
+        if (!SystemProperties.getBoolean(RESONANCE_PROP, true)) {
+            if (mDynamicsEngine != null) {
+                try {
+                    int status = mDynamicsEngine.setEnabled(false);
+                    if (status != AudioEffect.SUCCESS) {
+                        Log.e(TAG, "Failed to disable Resonance: " + status);
+                    }
+                } catch (IllegalStateException e) {
+                    Log.e(TAG, "Failed to disable Resonance", e);
+                }
+                releaseEngine();
+            }
+            return;
+        }
+        if (mDynamicsEngine != null) return;
+
         try {
             int channelCount = 2;
 
@@ -47,7 +63,7 @@ public class ResonanceEngineService extends Service {
             preEq.getBand(2).setCutoffFrequency(4000f);
             preEq.getBand(2).setGain(-2.0f);
 
-            // 2. Brickwall Limiter (Theta-State)
+            // 2. Limiter (Theta-State)
             DynamicsProcessing.Limiter limiter = new DynamicsProcessing.Limiter(
                     true, true, 0, 2.0f, 150.0f, 10.0f, -6.0f, 0.0f
             );
@@ -84,39 +100,54 @@ public class ResonanceEngineService extends Service {
 
             // 4. Attach to Global Session 0
             mDynamicsEngine = new DynamicsProcessing(0, 0, config);
-            Log.i(TAG, "Quantum Dynamics Matrix Built successfully.");
-
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to attach DynamicsProcessing.", e);
+            int status = mDynamicsEngine.setEnabled(true);
+            if (status != AudioEffect.SUCCESS) {
+                Log.e(TAG, "Failed to enable Resonance: " + status);
+                releaseEngine();
+                return;
+            }
+            mDynamicsEngine.setControlStatusListener((effect, hasControl) -> {
+                if (effect != mDynamicsEngine) return;
+                if (!hasControl) {
+                    Log.w(TAG, "Resonance lost control of the audio effect");
+                } else {
+                    try {
+                        mDynamicsEngine.setAllChannelsTo(channelConfig);
+                        int restoreStatus = mDynamicsEngine.setEnabled(true);
+                        if (restoreStatus != AudioEffect.SUCCESS) {
+                            Log.e(TAG, "Failed to restore Resonance: " + restoreStatus);
+                        }
+                    } catch (RuntimeException e) {
+                        Log.e(TAG, "Failed to restore Resonance", e);
+                    }
+                }
+            });
+            Log.i(TAG, "Resonance enabled on the output mix");
+        } catch (RuntimeException e) {
+            Log.e(TAG, "Failed to configure Resonance on the output mix", e);
+            releaseEngine();
         }
     }
 
-    // Inner class to intercept the UI broadcasts
-    private class ResonanceReceiver extends BroadcastReceiver {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            if ("com.alch3my.fx.ACTION_UPDATE_STATE".equals(intent.getAction())) {
-                boolean state = intent.getBooleanExtra("resonance_state", true);
-                if (mDynamicsEngine != null) {
-                    mDynamicsEngine.setEnabled(state);
-                    Log.i(TAG, "Resonance Matrix toggled to: " + (state ? "TUNED" : "STANDARD"));
-                }
-            }
+    private void releaseEngine() {
+        if (mDynamicsEngine != null) {
+            mDynamicsEngine.release();
+            mDynamicsEngine = null;
         }
     }
 
     @Override
     public void onDestroy() {
-        if (mReceiver != null) unregisterReceiver(mReceiver);
-        if (mDynamicsEngine != null) {
-            mDynamicsEngine.setEnabled(false);
-            mDynamicsEngine.release();
-        }
+        mAudioManager.clearAudioServerStateCallback();
+        releaseEngine();
         super.onDestroy();
     }
 
     @Override
-    public int onStartCommand(Intent intent, int flags, int startId) { return START_STICKY; }
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        applyState();
+        return START_STICKY;
+    }
     @Override
     public IBinder onBind(Intent intent) { return null; }
 }

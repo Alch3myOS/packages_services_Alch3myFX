@@ -3,23 +3,25 @@
 </p>
 
 # Alch3myFX Engine
-##As Above. So Below.
 
-  
----
-## 🎛️ Purpose & Architecture Alch3myFX ##
-is a background system DSP (Digital Signal Processing) engine for Alch3myOS. Unlike standard equalizer apps that sit on individual media players, Alch3myFX attaches directly to Global Audio Session 0. This allows it to act as a master bus processor that continuously shapes and limits all system sound (music, video playback, games, and system alerts) in real time before it reaches the hardware speakers or headphones.
+Alch3myFX applies an equalizer and dynamics processor to Android's global output mix
+(audio session 0). The Resonance switch in ArcaniumUI controls the effect immediately
+and persists its requested state across reboots. It is enabled by default.
 
----
-## ⚡ Core Features & Mechanics ##
-🛡️ Theta-State Volume-Spike Limiter *(Brickwall Protection)*
-* **What it does:** Clamps aggressive audio spikes (such as loud notifications, abrupt movie explosions, or harsh game sounds) above -6 dBFS within 2 milliseconds. * **Why it matters:** Preserves comfortable listening levels during ambient listening, podcasts, or late-night audio sessions, preventing involuntary startle responses and protecting ear comfort.
+The pre-EQ has three bands with upper cutoff frequencies of 200 Hz, 432 Hz and
+4000 Hz, and gains of +1.5 dB, +3 dB and -2 dB respectively. These are band
+cutoffs, not pitch conversion or a retuning of music to 432 Hz. The limiter is
+configured with a -6 dBFS threshold, 2 ms attack, 150 ms release and 10:1 ratio.
+It is a compressor, not a guaranteed brickwall or hearing-protection device.
 
----
-## 🎵 432 Hz Solfeggio Harmonic Tuning ##
-* **(PreEQ Stage)* Applies a dynamic 3-band equalizer prior to the limiter stage:**
-| Frequency | Adjustment | Sonic Profile & Impact | | :--- | :---: | :--- | | **`200 Hz`** | **`+1.5 dB`** | Adds deep, subtle bass warmth. | | **`432 Hz`** | **`+3.0 dB`** | Boosts the harmonic Solfeggio frequency for enhanced acoustic resonance. | | **`4000 Hz`** | **`-2.0 dB`** | Softens harsh upper-mid/treble transients to eliminate ear fatigue over long listening sessions.
+Session 0 processing depends on the device audio implementation and routing.
+Calls, offloaded or direct playback, and other output paths can bypass the effect;
+it is not guaranteed to process all system audio. Other audio effects may also
+compete for control.
 
----
-## ⚙️ Treble-Compliant Real-Time Control ##
-* **What it does:** Listens for system broadcasts (`com.alch3my.fx.ACTION_UPDATE_STATE`) triggered by the system UI toggle. * **Why it matters:** Reads state flags from `persist.sys.alch3my.resonance` so you can instantly engage or collapse the dynamic processing chain without reboots or audio stutters.
+Settings writes `persist.sys.alch3my.resonance` and sends a package-targeted,
+signature-permission-protected `com.alch3my.fx.ACTION_UPDATE_STATE` broadcast to
+the system user. Alch3myFX reads the saved state at locked boot, when the broadcast
+arrives, and after an audio server restart. Failures are logged under
+`Alch3myFX_Engine`; the switch represents the requested state, not confirmation
+that a particular audio route is being processed.

@@ -2,7 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
           package="com.alch3my.fx">
 
+    <permission
+        android:name="com.alch3my.fx.permission.CONTROL_RESONANCE"
+        android:protectionLevel="signature" />
+
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_ROUTING" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
@@ -12,7 +17,16 @@
 
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".StateReceiver"
+            android:exported="true"
+            android:permission="com.alch3my.fx.permission.CONTROL_RESONANCE">
+            <intent-filter>
+                <action android:name="com.alch3my.fx.ACTION_UPDATE_STATE" />
             </intent-filter>
         </receiver>
 
