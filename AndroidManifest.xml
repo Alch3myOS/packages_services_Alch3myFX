@@ -27,6 +27,7 @@
             android:permission="com.alch3my.fx.permission.CONTROL_RESONANCE">
             <intent-filter>
                 <action android:name="com.alch3my.fx.ACTION_UPDATE_STATE" />
+                <action android:name="com.alch3my.fx.ACTION_QUERY_STATE" />
             </intent-filter>
         </receiver>
 
