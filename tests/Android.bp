@@ -1,0 +1,12 @@
+android_test {
+    name: "Alch3myFXTests",
+    srcs: ["src/**/*.java"],
+    static_libs: [
+        "androidx.test.rules",
+        "mockito-target",
+    ],
+    platform_apis: true,
+    certificate: "platform",
+    instrumentation_for: "Alch3myFX",
+    test_suites: ["device-tests"],
+}

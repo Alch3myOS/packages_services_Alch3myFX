@@ -6,14 +6,20 @@ import android.media.AudioManager;
 import android.media.audiofx.AudioEffect;
 import android.media.audiofx.DynamicsProcessing;
 import android.os.IBinder;
+import android.os.ResultReceiver;
 import android.os.SystemProperties;
 import android.util.Log;
 
 public class ResonanceEngineService extends Service {
     private static final String TAG = "Alch3myFX_Engine";
     private static final String RESONANCE_PROP = "persist.sys.alch3my.resonance";
+    static final int STATUS_OFF = 0;
+    static final int STATUS_ENABLED = 1;
+    static final int STATUS_UNAVAILABLE = 2;
+    static final int STATUS_NO_CONTROL = 3;
     private DynamicsProcessing mDynamicsEngine;
     private AudioManager mAudioManager;
+    private boolean mInitialized;
     private final AudioManager.AudioServerStateCallback mAudioServerCallback =
             new AudioManager.AudioServerStateCallback() {
                 @Override
@@ -136,6 +142,22 @@ public class ResonanceEngineService extends Service {
         }
     }
 
+    static int getEngineStatus(boolean requested, DynamicsProcessing engine) {
+        if (engine == null) {
+            return requested ? STATUS_UNAVAILABLE : STATUS_OFF;
+        }
+        try {
+            if (!engine.hasControl()) {
+                return STATUS_NO_CONTROL;
+            }
+            return engine.getEnabled() ? STATUS_ENABLED
+                    : requested ? STATUS_UNAVAILABLE : STATUS_OFF;
+        } catch (IllegalStateException e) {
+            Log.e(TAG, "Failed to read Resonance status", e);
+            return STATUS_UNAVAILABLE;
+        }
+    }
+
     @Override
     public void onDestroy() {
         mAudioManager.clearAudioServerStateCallback();
@@ -145,7 +167,19 @@ public class ResonanceEngineService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        applyState();
+        if (!mInitialized || intent == null
+                || StateReceiver.ACTION_UPDATE_STATE.equals(intent.getAction())) {
+            applyState();
+            mInitialized = true;
+        }
+        if (intent != null) {
+            ResultReceiver receiver = intent.getParcelableExtra(StateReceiver.EXTRA_RESULT_RECEIVER,
+                    ResultReceiver.class);
+            if (receiver != null) {
+                receiver.send(getEngineStatus(SystemProperties.getBoolean(RESONANCE_PROP, true),
+                        mDynamicsEngine), null);
+            }
+        }
         return START_STICKY;
     }
     @Override

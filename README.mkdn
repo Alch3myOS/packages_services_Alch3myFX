@@ -19,9 +19,10 @@ Calls, offloaded or direct playback, and other output paths can bypass the effec
 it is not guaranteed to process all system audio. Other audio effects may also
 compete for control.
 
-Settings writes `persist.sys.alch3my.resonance` and sends a package-targeted,
-signature-permission-protected `com.alch3my.fx.ACTION_UPDATE_STATE` broadcast to
-the system user. Alch3myFX reads the saved state at locked boot, when the broadcast
-arrives, and after an audio server restart. Failures are logged under
-`Alch3myFX_Engine`; the switch represents the requested state, not confirmation
-that a particular audio route is being processed.
+Settings writes `persist.sys.alch3my.resonance` and sends package-targeted,
+signature-permission-protected update and status requests to the system user.
+Alch3myFX reads the saved state at locked boot, when an update arrives, and after
+an audio server restart. Settings shows the requested switch state separately
+from the engine status, refreshing the latter while the page is open. An enabled
+engine does not confirm that a particular route is being processed. Failures are
+logged under `Alch3myFX_Engine`.
