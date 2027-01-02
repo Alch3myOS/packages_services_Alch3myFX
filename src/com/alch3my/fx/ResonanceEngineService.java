@@ -41,7 +41,7 @@ public class ResonanceEngineService extends Service {
     }
 
     private void applyState() {
-        if (!SystemProperties.getBoolean(RESONANCE_PROP, true)) {
+        if (!SystemProperties.getBoolean(RESONANCE_PROP, false)) {
             if (mDynamicsEngine != null) {
                 try {
                     int status = mDynamicsEngine.setEnabled(false);
@@ -176,7 +176,7 @@ public class ResonanceEngineService extends Service {
             ResultReceiver receiver = intent.getParcelableExtra(StateReceiver.EXTRA_RESULT_RECEIVER,
                     ResultReceiver.class);
             if (receiver != null) {
-                receiver.send(getEngineStatus(SystemProperties.getBoolean(RESONANCE_PROP, true),
+                receiver.send(getEngineStatus(SystemProperties.getBoolean(RESONANCE_PROP, false),
                         mDynamicsEngine), null);
             }
         }

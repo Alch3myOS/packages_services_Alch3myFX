@@ -6,7 +6,7 @@
 
 Alch3myFX applies an equalizer and dynamics processor to Android's global output mix
 (audio session 0). The Resonance switch in ArcaniumUI controls the effect immediately
-and persists its requested state across reboots. It is enabled by default.
+and persists its requested state across reboots. It is off by default.
 
 The pre-EQ has three bands with upper cutoff frequencies of 200 Hz, 432 Hz and
 4000 Hz, and gains of +1.5 dB, +3 dB and -2 dB respectively. These are band
